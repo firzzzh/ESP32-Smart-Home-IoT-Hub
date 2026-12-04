@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESP32 Smart Home — Interactive Circuit Schematic</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { background-color: #060a12; color: #f1f5f9; }
+    .wire-path { fill: none; stroke-linecap: round; stroke-linejoin: round; transition: opacity 0.25s ease, stroke-width 0.2s ease; }
+    .module-box { transition: opacity 0.25s ease, transform 0.2s ease; }
+    .dimmed { opacity: 0.14 !important; }
+    .highlighted { opacity: 1 !important; filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.45)); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <header class="border-b border-slate-800 bg-slate-950/90 backdrop-blur-md sticky top-0 z-30 px-4 py-3.5">
+    <div class="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div>
+        <h1 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          ESP32 Smart Home — Complete Circuit Schematic
+        </h1>
+        <p class="text-xs text-slate-400 mt-0.5">Click any subsystem filter below to isolate its exact GPIO &amp; power wires</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5" id="filterBar">
+        <button onclick="setFilter('all')" data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 text-slate-950 shadow">All Circuits</button>
+        <button onclick="setFilter('climate')" data-filter="climate" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">DHT11 + L298N Fan</button>
+        <button onclick="setFilter('lighting')" data-filter="lighting" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">LDR + Room LED</button>
+        <button onclick="setFilter('door')" data-filter="door" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">IR + SG90 Servo</button>
+        <button onclick="setFilter('security')" data-filter="security" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Ultrasonic + Buzzer</button>
+        <button onclick="setFilter('relay')" data-filter="relay" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">2-Ch Relay</button>
+        <button onclick="setFilter('power')" data-filter="power" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Power &amp; Common GND</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 p-3 sm:p-6 max-w-7xl w-full mx-auto space-y-4">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+      <div class="lg:col-span-2 bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 flex flex-wrap items-center gap-4 text-xs">
+        <span class="font-bold text-slate-300 uppercase tracking-wider">Wire Legend:</span>
+        <span class="flex items-center gap-1.5"><span class="w-4 h-1 rounded bg-red-500 inline-block"></span> +5V / VIN Rail</span>
+        <span class="flex items-center gap-1.5"><span class="w-4 h-1 rounded bg-orange-400 inline-block"></span> +3.3V Logic Rail</span>
+        <span class="flex items-center gap-1.5"><span class="w-4 h-1 rounded bg-rose-600 inline-block"></span> +9V/12V Battery</span>
+        <span class="flex items-center gap-1.5"><span class="w-4 h-1 rounded bg-slate-400 inline-block"></span> Common GND (0V)</span>
+        <span class="flex items-center gap-1.5"><span class="w-4 h-1 rounded bg-sky-400 inline-block"></span> Sensor Inputs</span>
+        <span class="flex items-center gap-1.5"><span class="w-4 h-1 rounded bg-emerald-400 inline-block"></span> Actuator Outputs</span>
+      </div>
+      <div class="bg-amber-950/40 border border-amber-500/30 rounded-xl p-3.5 text-xs text-amber-200 leading-relaxed">
+        <strong>3 Critical Wiring Rules:</strong> (1) Tie Battery <strong>-</strong> to ESP32 <strong>GND</strong>. (2) Remove <strong>ENA jumper</strong> on L298N; wire GPIO 32 to outer pin only. (3) Use <strong>1k&Omega; + 2k&Omega;</strong> divider on Ultrasonic ECHO.
+      </div>
+    </div>
+
+    <div class="bg-slate-950 border border-slate-800 rounded-2xl p-2 sm:p-4 overflow-x-auto shadow-2xl">
+      <svg id="schematicSvg" viewBox="0 0 1320 820" class="w-full min-w-[960px] h-auto select-none">
+        <defs>
+          <pattern id="gridPattern" width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#0f172a" stroke-width="1" />
+          </pattern>
+        </defs>
+        <rect width="1320" height="820" fill="url(#gridPattern)" rx="12" />
+
+        <!-- Power Rails -->
+        <g class="circuit-group" data-groups="power climate lighting door security relay">
+          <line x1="60" y1="32" x2="1260" y2="32" stroke="#ef4444" stroke-width="3" />
+          <text x="68" y="24" fill="#fca5a5" font-family="JetBrains Mono" font-size="11" font-weight="bold">+5V RAIL (ESP32 VIN / External 5V)</text>
+          <line x1="60" y1="54" x2="620" y2="54" stroke="#fb923c" stroke-width="3" />
+          <text x="68" y="48" fill="#fdba74" font-family="JetBrains Mono" font-size="11" font-weight="bold">+3.3V RAIL (ESP32 3V3 Output)</text>
+          <line x1="60" y1="788" x2="1260" y2="788" stroke="#94a3b8" stroke-width="3.5" />
+          <text x="68" y="806" fill="#cbd5e1" font-family="JetBrains Mono" font-size="11" font-weight="bold">COMMON GROUND BUS (0V) — ESP32 GND + Battery (-) + All Sensor/Module GNDs Tied Together</text>
+        </g>
+
+        <!-- ESP32 DevKit -->
+        <g id="esp32Board" class="module-box" data-groups="power climate lighting door security relay">
+          <rect x="520" y="130" width="260" height="580" rx="16" fill="#0f172a" stroke="#334155" stroke-width="2.5" />
+          <rect x="565" y="152" width="170" height="115" rx="8" fill="#1e293b" stroke="#64748b" stroke-width="1.5" />
+          <text x="650" y="200" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="14" font-weight="bold">ESP32-WROOM</text>
+          <text x="650" y="220" text-anchor="middle" fill="#34d399" font-family="JetBrains Mono" font-size="11">2.4 GHz Wi-Fi Hub</text>
+          <text x="650" y="240" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono" font-size="10">3.3V Logic Level</text>
+          <rect x="622" y="685" width="56" height="25" rx="4" fill="#475569" stroke="#94a3b8" stroke-width="1.5" />
+          <text x="650" y="701" text-anchor="middle" fill="#f8fafc" font-family="JetBrains Mono" font-size="9" font-weight="bold">USB PWR</text>
+
+          <circle cx="535" cy="175" r="5" fill="#fb923c" /><text x="548" y="179" fill="#fdba74" font-family="JetBrains Mono" font-size="11" font-weight="bold">3V3</text>
+          <polyline points="535,175 495,175 495,54" class="wire-path" stroke="#fb923c" stroke-width="2.5" /><circle cx="495" cy="54" r="4" fill="#fb923c" />
+          <circle cx="535" cy="205" r="5" fill="#ef4444" /><text x="548" y="209" fill="#fca5a5" font-family="JetBrains Mono" font-size="11" font-weight="bold">VIN (5V)</text>
+          <polyline points="535,205 475,205 475,32" class="wire-path" stroke="#ef4444" stroke-width="2.5" /><circle cx="475" cy="32" r="4" fill="#ef4444" />
+          <circle cx="535" cy="665" r="5" fill="#94a3b8" /><text x="548" y="669" fill="#cbd5e1" font-family="JetBrains Mono" font-size="11" font-weight="bold">GND</text>
+          <polyline points="535,665 495,665 495,788" class="wire-path" stroke="#94a3b8" stroke-width="3" /><circle cx="495" cy="788" r="4.5" fill="#94a3b8" />
+
+          <circle cx="535" cy="270" r="5" fill="#38bdf8" /><text x="548" y="274" fill="#7dd3fc" font-family="JetBrains Mono" font-size="11" font-weight="bold">GPIO 4</text>
+          <circle cx="535" cy="365" r="5" fill="#38bdf8" /><text x="548" y="369" fill="#7dd3fc" font-family="JetBrains Mono" font-size="11" font-weight="bold">GPIO 34</text>
+          <circle cx="535" cy="465" r="5" fill="#34d399" /><text x="548" y="469" fill="#6ee7b7" font-family="JetBrains Mono" font-size="11" font-weight="bold">GPIO 5</text>
+          <circle cx="535" cy="505" r="5" fill="#38bdf8" /><text x="548" y="509" fill="#7dd3fc" font-family="JetBrains Mono" font-size="11" font-weight="bold">GPIO 18</text>
+          <circle cx="535" cy="600" r="5" fill="#38bdf8" /><text x="548" y="604" fill="#7dd3fc" font-family="JetBrains Mono" font-size="11" font-weight="bold">GPIO 19</text>
+
+          <circle cx="765" cy="185" r="5" fill="#facc15" /><text x="752" y="189" text-anchor="end" fill="#fde047" font-family="JetBrains Mono" font-size="11" font-weight="bold">GPIO 2</text>
+          <circle cx="765" cy="265" r="5" fill="#f87171" /><text x="752" y="269" text-anchor="end" fill="#fca5a5" font-family="JetBrains Mono" font-size="11" font-weight="bold">GPIO 23</text>
+          <circle cx="765" cy="355" r="5" fill="#34d399" /><text x="752" y="359" text-anchor="end" fill="#6ee7b7" font-family="JetBrains Mono" font-size="11" font-weight="bold">GPIO 13</text>
+          <circle cx="765" cy="445" r="5" fill="#a78bfa" /><text x="752" y="449" text-anchor="end" fill="#c4b5fd" font-family="JetBrains Mono" font-size="11" font-weight="bold">GPIO 25</text>
+          <circle cx="765" cy="475" r="5" fill="#a78bfa" /><text x="752" y="479" text-anchor="end" fill="#c4b5fd" font-family="JetBrains Mono" font-size="11" font-weight="bold">GPIO 26</text>
+          <circle cx="765" cy="565" r="5" fill="#38bdf8" /><text x="752" y="569" text-anchor="end" fill="#7dd3fc" font-family="JetBrains Mono" font-size="11" font-weight="bold">GPIO 32</text>
+          <circle cx="765" cy="595" r="5" fill="#34d399" /><text x="752" y="599" text-anchor="end" fill="#6ee7b7" font-family="JetBrains Mono" font-size="11" font-weight="bold">GPIO 27</text>
+          <circle cx="765" cy="625" r="5" fill="#34d399" /><text x="752" y="629" text-anchor="end" fill="#6ee7b7" font-family="JetBrains Mono" font-size="11" font-weight="bold">GPIO 14</text>
+        </g>
+
+        <!-- DHT11 -->
+        <g class="module-box" data-groups="climate">
+          <rect x="80" y="135" width="210" height="105" rx="12" fill="#0f172a" stroke="#0284c7" stroke-width="2" />
+          <text x="185" y="160" text-anchor="middle" fill="#38bdf8" font-family="Inter" font-size="13" font-weight="bold">DHT11 Temp &amp; Humidity</text>
+          <text x="275" y="185" text-anchor="end" fill="#fdba74" font-family="JetBrains Mono" font-size="10">VCC</text>
+          <text x="275" y="205" text-anchor="end" fill="#7dd3fc" font-family="JetBrains Mono" font-size="10">DATA</text>
+          <text x="275" y="225" text-anchor="end" fill="#cbd5e1" font-family="JetBrains Mono" font-size="10">GND</text>
+          <polyline points="290,181 330,181 330,54" class="wire-path" stroke="#fb923c" stroke-width="2" /><circle cx="330" cy="54" r="3.5" fill="#fb923c" />
+          <polyline points="290,201 420,201 420,270 535,270" class="wire-path" stroke="#38bdf8" stroke-width="2.5" />
+          <polyline points="290,221 310,221 310,788" class="wire-path" stroke="#94a3b8" stroke-width="2" /><circle cx="310" cy="788" r="3.5" fill="#94a3b8" />
+        </g>
+
+        <!-- LM393 LDR -->
+        <g class="module-box" data-groups="lighting">
+          <rect x="80" y="275" width="210" height="110" rx="12" fill="#0f172a" stroke="#d97706" stroke-width="2" />
+          <text x="185" y="300" text-anchor="middle" fill="#fbbf24" font-family="Inter" font-size="13" font-weight="bold">3-Pin LM393 LDR Module</text>
+          <text x="185" y="316" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono" font-size="9">HIGH = Dark | LOW = Bright</text>
+          <text x="275" y="338" text-anchor="end" fill="#fdba74" font-family="JetBrains Mono" font-size="10">VCC</text>
+          <text x="275" y="358" text-anchor="end" fill="#7dd3fc" font-family="JetBrains Mono" font-size="10">DO</text>
+          <text x="275" y="376" text-anchor="end" fill="#cbd5e1" font-family="JetBrains Mono" font-size="10">GND</text>
+          <polyline points="290,334 345,334 345,54" class="wire-path" stroke="#fb923c" stroke-width="2" /><circle cx="345" cy="54" r="3.5" fill="#fb923c" />
+          <polyline points="290,354 435,354 435,365 535,365" class="wire-path" stroke="#38bdf8" stroke-width="2.5" />
+          <polyline points="290,372 325,372 325,788" class="wire-path" stroke="#94a3b8" stroke-width="2" /><circle cx="325" cy="788" r="3.5" fill="#94a3b8" />
+        </g>
+
+        <!-- HC-SR04 Ultrasonic -->
+        <g class="module-box" data-groups="security">
+          <rect x="80" y="420" width="210" height="135" rx="12" fill="#0f172a" stroke="#6366f1" stroke-width="2" />
+          <text x="185" y="445" text-anchor="middle" fill="#818cf8" font-family="Inter" font-size="13" font-weight="bold">HC-SR04 Ultrasonic</text>
+          <text x="275" y="468" text-anchor="end" fill="#fca5a5" font-family="JetBrains Mono" font-size="10">VCC (5V)</text>
+          <text x="275" y="490" text-anchor="end" fill="#6ee7b7" font-family="JetBrains Mono" font-size="10">TRIG</text>
+          <text x="275" y="514" text-anchor="end" fill="#7dd3fc" font-family="JetBrains Mono" font-size="10">ECHO</text>
+          <text x="275" y="538" text-anchor="end" fill="#cbd5e1" font-family="JetBrains Mono" font-size="10">GND</text>
+          <polyline points="290,464 360,464 360,32" class="wire-path" stroke="#ef4444" stroke-width="2" /><circle cx="360" cy="32" r="3.5" fill="#ef4444" />
+          <polyline points="290,534 340,534 340,788" class="wire-path" stroke="#94a3b8" stroke-width="2" /><circle cx="340" cy="788" r="3.5" fill="#94a3b8" />
+          <polyline points="290,486 450,486 450,465 535,465" class="wire-path" stroke="#34d399" stroke-width="2.5" />
+          <line x1="290" y1="510" x2="375" y2="510" class="wire-path" stroke="#38bdf8" stroke-width="2.5" />
+          <rect x="375" y="503" width="34" height="14" rx="3" fill="#1e293b" stroke="#fbbf24" stroke-width="1.5" />
+          <text x="392" y="498" text-anchor="middle" fill="#fde047" font-family="JetBrains Mono" font-size="9">1k&Omega;</text>
+          <polyline points="409,510 465,510 465,505 535,505" class="wire-path" stroke="#38bdf8" stroke-width="2.5" />
+          <circle cx="425" cy="510" r="3.5" fill="#38bdf8" />
+          <line x1="425" y1="510" x2="425" y2="532" class="wire-path" stroke="#38bdf8" stroke-width="2" />
+          <rect x="417" y="532" width="16" height="30" rx="3" fill="#1e293b" stroke="#fbbf24" stroke-width="1.5" />
+          <text x="448" y="551" fill="#fde047" font-family="JetBrains Mono" font-size="9">2k&Omega;</text>
+          <polyline points="425,562 425,788" class="wire-path" stroke="#94a3b8" stroke-width="2" /><circle cx="425" cy="788" r="3.5" fill="#94a3b8" />
+        </g>
+
+        <!-- IR Obstacle Sensor -->
+        <g class="module-box" data-groups="door">
+          <rect x="80" y="590" width="210" height="110" rx="12" fill="#0f172a" stroke="#10b981" stroke-width="2" />
+          <text x="185" y="615" text-anchor="middle" fill="#34d399" font-family="Inter" font-size="13" font-weight="bold">IR Obstacle Sensor</text>
+          <text x="185" y="631" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono" font-size="9">Active-LOW Hand Wave</text>
+          <text x="275" y="652" text-anchor="end" fill="#fdba74" font-family="JetBrains Mono" font-size="10">VCC</text>
+          <text x="275" y="672" text-anchor="end" fill="#7dd3fc" font-family="JetBrains Mono" font-size="10">OUT</text>
+          <text x="275" y="690" text-anchor="end" fill="#cbd5e1" font-family="JetBrains Mono" font-size="10">GND</text>
+          <polyline points="290,648 375,648 375,54" class="wire-path" stroke="#fb923c" stroke-width="2" /><circle cx="375" cy="54" r="3.5" fill="#fb923c" />
+          <polyline points="290,668 465,668 465,600 535,600" class="wire-path" stroke="#38bdf8" stroke-width="2.5" />
+          <polyline points="290,686 355,686 355,788" class="wire-path" stroke="#94a3b8" stroke-width="2" /><circle cx="355" cy="788" r="3.5" fill="#94a3b8" />
+        </g>
+
+        <!-- Room LED -->
+        <g class="module-box" data-groups="lighting">
+          <rect x="970" y="135" width="270" height="78" rx="12" fill="#0f172a" stroke="#eab308" stroke-width="2" />
+          <text x="1105" y="158" text-anchor="middle" fill="#fde047" font-family="Inter" font-size="13" font-weight="bold">Room LED + 220&Omega; Resistor</text>
+          <text x="985" y="188" fill="#fde047" font-family="JetBrains Mono" font-size="10">Anode (+)</text>
+          <text x="1225" y="188" text-anchor="end" fill="#cbd5e1" font-family="JetBrains Mono" font-size="10">Cathode (-)</text>
+          <line x1="765" y1="185" x2="865" y2="185" class="wire-path" stroke="#facc15" stroke-width="2.5" />
+          <rect x="865" y="178" width="42" height="14" rx="3" fill="#1e293b" stroke="#facc15" stroke-width="1.5" />
+          <text x="886" y="172" text-anchor="middle" fill="#fde047" font-family="JetBrains Mono" font-size="9">220&Omega;</text>
+          <line x1="907" y1="185" x2="970" y2="185" class="wire-path" stroke="#facc15" stroke-width="2.5" />
+          <polyline points="1240,185 1255,185 1255,788" class="wire-path" stroke="#94a3b8" stroke-width="2" /><circle cx="1255" cy="788" r="3.5" fill="#94a3b8" />
+        </g>
+
+        <!-- Piezo Buzzer -->
+        <g class="module-box" data-groups="security">
+          <rect x="970" y="230" width="270" height="72" rx="12" fill="#0f172a" stroke="#ef4444" stroke-width="2" />
+          <text x="1105" y="253" text-anchor="middle" fill="#fca5a5" font-family="Inter" font-size="13" font-weight="bold">Active Piezo Buzzer (Alarm)</text>
+          <text x="985" y="278" fill="#fca5a5" font-family="JetBrains Mono" font-size="10">Signal (+)</text>
+          <text x="1225" y="278" text-anchor="end" fill="#cbd5e1" font-family="JetBrains Mono" font-size="10">GND (-)</text>
+          <polyline points="765,265 920,265 920,274 970,274" class="wire-path" stroke="#f87171" stroke-width="2.5" />
+          <polyline points="1240,274 1245,274 1245,788" class="wire-path" stroke="#94a3b8" stroke-width="2" /><circle cx="1245" cy="788" r="3.5" fill="#94a3b8" />
+        </g>
+
+        <!-- SG90 Servo -->
+        <g class="module-box" data-groups="door">
+          <rect x="970" y="318" width="270" height="90" rx="12" fill="#0f172a" stroke="#10b981" stroke-width="2" />
+          <text x="1105" y="340" text-anchor="middle" fill="#34d399" font-family="Inter" font-size="13" font-weight="bold">SG90 Micro Servo (Door Lock)</text>
+          <text x="985" y="362" fill="#6ee7b7" font-family="JetBrains Mono" font-size="10">PWM (Orange)</text>
+          <text x="985" y="380" fill="#fca5a5" font-family="JetBrains Mono" font-size="10">VCC 5V (Red)</text>
+          <text x="985" y="398" fill="#cbd5e1" font-family="JetBrains Mono" font-size="10">GND (Brown)</text>
+          <line x1="765" y1="355" x2="970" y2="355" class="wire-path" stroke="#34d399" stroke-width="2.5" />
+          <polyline points="970,376 935,376 935,32" class="wire-path" stroke="#ef4444" stroke-width="2" /><circle cx="935" cy="32" r="3.5" fill="#ef4444" />
+          <polyline points="970,394 945,394 945,788" class="wire-path" stroke="#94a3b8" stroke-width="2" /><circle cx="945" cy="788" r="3.5" fill="#94a3b8" />
+        </g>
+
+        <!-- 2-Channel Relay -->
+        <g class="module-box" data-groups="relay">
+          <rect x="970" y="424" width="270" height="105" rx="12" fill="#0f172a" stroke="#8b5cf6" stroke-width="2" />
+          <text x="1105" y="446" text-anchor="middle" fill="#c4b5fd" font-family="Inter" font-size="13" font-weight="bold">2-Channel 5V Relay Module</text>
+          <text x="985" y="466" fill="#c4b5fd" font-family="JetBrains Mono" font-size="10">IN1 (Active-LOW)</text>
+          <text x="985" y="484" fill="#c4b5fd" font-family="JetBrains Mono" font-size="10">IN2 (Active-LOW)</text>
+          <text x="985" y="502" fill="#fca5a5" font-family="JetBrains Mono" font-size="10">VCC (5V)</text>
+          <text x="985" y="519" fill="#cbd5e1" font-family="JetBrains Mono" font-size="10">GND</text>
+          <polyline points="765,445 910,445 910,462 970,462" class="wire-path" stroke="#a78bfa" stroke-width="2.5" />
+          <polyline points="765,475 895,475 895,480 970,480" class="wire-path" stroke="#a78bfa" stroke-width="2.5" />
+          <polyline points="970,498 922,498 922,32" class="wire-path" stroke="#ef4444" stroke-width="2" /><circle cx="922" cy="32" r="3.5" fill="#ef4444" />
+          <polyline points="970,515 958,515 958,788" class="wire-path" stroke="#94a3b8" stroke-width="2" /><circle cx="958" cy="788" r="3.5" fill="#94a3b8" />
+        </g>
+
+        <!-- L298N + BO Motor + Battery -->
+        <g class="module-box" data-groups="climate power">
+          <rect x="945" y="546" width="180" height="145" rx="12" fill="#0f172a" stroke="#0ea5e9" stroke-width="2" />
+          <text x="1035" y="567" text-anchor="middle" fill="#38bdf8" font-family="Inter" font-size="12" font-weight="bold">L298N Motor Driver</text>
+          <text x="956" y="586" fill="#7dd3fc" font-family="JetBrains Mono" font-size="9.5">ENA (Outer Pin)</text>
+          <text x="956" y="605" fill="#6ee7b7" font-family="JetBrains Mono" font-size="9.5">IN1</text>
+          <text x="956" y="624" fill="#6ee7b7" font-family="JetBrains Mono" font-size="9.5">IN2</text>
+          <text x="956" y="646" fill="#fda4af" font-family="JetBrains Mono" font-size="9.5">12V PWR</text>
+          <text x="956" y="666" fill="#cbd5e1" font-family="JetBrains Mono" font-size="9.5">GND</text>
+          <text x="1115" y="596" text-anchor="end" fill="#fde047" font-family="JetBrains Mono" font-size="9.5">OUT1</text>
+          <text x="1115" y="636" text-anchor="end" fill="#fde047" font-family="JetBrains Mono" font-size="9.5">OUT2</text>
+          <polyline points="765,565 880,565 880,582 945,582" class="wire-path" stroke="#38bdf8" stroke-width="2.5" />
+          <polyline points="765,595 865,595 865,601 945,601" class="wire-path" stroke="#34d399" stroke-width="2.5" />
+          <polyline points="765,625 850,625 850,620 945,620" class="wire-path" stroke="#34d399" stroke-width="2.5" />
+          <polyline points="945,662 915,662 915,788" class="wire-path" stroke="#94a3b8" stroke-width="2.5" /><circle cx="915" cy="788" r="4" fill="#94a3b8" />
+
+          <rect x="1155" y="562" width="110" height="86" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-width="2" />
+          <text x="1210" y="592" text-anchor="middle" fill="#f8fafc" font-family="Inter" font-size="12" font-weight="bold">BO Motor</text>
+          <text x="1210" y="608" text-anchor="middle" fill="#38bdf8" font-family="JetBrains Mono" font-size="9.5">(Cooling Fan)</text>
+          <line x1="1125" y1="592" x2="1155" y2="592" class="wire-path" stroke="#facc15" stroke-width="2.5" />
+          <line x1="1125" y1="632" x2="1155" y2="632" class="wire-path" stroke="#facc15" stroke-width="2.5" />
+
+          <rect x="1145" y="668" width="120" height="72" rx="10" fill="#1e1b2e" stroke="#e11d48" stroke-width="2" />
+          <text x="1205" y="690" text-anchor="middle" fill="#fda4af" font-family="Inter" font-size="11" font-weight="bold">Battery Pack</text>
+          <text x="1205" y="705" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono" font-size="9">9V - 12V DC</text>
+          <text x="1155" y="727" fill="#fda4af" font-family="JetBrains Mono" font-size="10" font-weight="bold">+ (POS)</text>
+          <text x="1255" y="727" text-anchor="end" fill="#cbd5e1" font-family="JetBrains Mono" font-size="10" font-weight="bold">- (NEG)</text>
+          <polyline points="1145,723 895,723 895,642 945,642" class="wire-path" stroke="#e11d48" stroke-width="2.5" />
+          <polyline points="1220,740 1220,788" class="wire-path" stroke="#94a3b8" stroke-width="3" /><circle cx="1220" cy="788" r="4.5" fill="#94a3b8" />
+        </g>
+      </svg>
+    </div>
+  </main>
+
+  <script>
+    function setFilter(group) {
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.className = btn.dataset.filter === group
+          ? 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 text-slate-950 shadow'
+          : 'filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700';
+      });
+      document.querySelectorAll('.module-box, .circuit-group').forEach(el => {
+        const groups = (el.dataset.groups || '').split(' ');
+        if (group === 'all' || groups.includes(group)) {
+          el.classList.remove('dimmed');
+          if (group !== 'all' && el.id !== 'esp32Board') el.classList.add('highlighted');
+          else el.classList.remove('highlighted');
+        } else {
+          el.classList.remove('highlighted');
+          el.classList.add('dimmed');
+        }
+      });
+    }
+  </script>
+</body>
+</html>
